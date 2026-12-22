@@ -1,0 +1,13 @@
+{
+  "name": "school-attendance",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": { "build:web": "node scripts/build-www.js" },
+  "dependencies": {
+    "@capacitor/android": "^7.0.0",
+    "@capacitor/cli": "^7.0.0",
+    "@capacitor/core": "^7.0.0",
+    "@supabase/supabase-js": "2.111.0",
+    "@vladmandic/face-api": "1.7.14"
+  }
+}

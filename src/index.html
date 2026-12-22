@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>School Attendance System</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.111.0/dist/umd/supabase.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.14/dist/face-api.js"></script>
+<style>
+:root{--bg:#f2f5f3;--card:#fff;--ink:#14211e;--g:#14584a;--a:#d98e04;--r:#b23a2f;--l:#d5ddd9;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#101917;--card:#18231f;--ink:#e6eeea;--g:#2f8f7a;--l:#31413b;color-scheme:dark}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font,system-ui,sans-serif);font-size:var(--fs,15px)}
+header{display:flex;gap:10px;align-items:center;background:var(--g);color:#fff;padding:10px 16px}header img{height:44px}header h1{margin:0;font-size:1.3em;flex:1}
+nav{display:flex;flex-wrap:wrap;gap:4px;padding:8px 16px;border-bottom:2px solid var(--l)}
+button,input,select{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--l);border-radius:5px;padding:7px 10px}
+button{cursor:pointer}.p{background:var(--g);color:#fff}.on{border-color:var(--a);border-bottom-width:3px}
+main{padding:16px;max-width:1200px;margin:auto}.box{background:var(--card);border:1px solid var(--l);border-radius:8px;padding:14px;margin-bottom:14px;overflow:auto}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}label{display:flex;flex-direction:column;gap:3px}
+table{width:100%;border-collapse:collapse}td,th{border:1px solid var(--l);padding:5px 8px;text-align:start}
+.m{height:10px;background:var(--l);border-radius:5px;margin:4px 0 10px}.m i{display:block;height:100%;background:var(--g);border-radius:5px}.low i{background:var(--r)}
+.dial{width:150px;aspect-ratio:1;border-radius:50%;display:grid;place-items:center;margin:auto}.dial b{background:var(--card);width:110px;height:110px;border-radius:50%;display:grid;place-items:center;font-size:2em}
+video{width:100%;background:#000;border-radius:8px}.thumb{height:80px;margin:3px}
+@media print{header,nav,.np{display:none!important}body{background:#fff;color:#000;font-size:11px}.box{border:0;background:#fff;padding:0;overflow:visible}main{padding:0}}
+
+button{border:0;border-radius:14px;box-shadow:0 3px 8px #0003;font-weight:600;padding:9px 16px;background:linear-gradient(135deg,#eef2ff,#e0f2fe);color:#172554}
+.p{background:linear-gradient(135deg,#2563eb,#7c3aed);color:#fff}
+header{background:linear-gradient(90deg,#4f46e5,#db2777,#f59e0b)}
+.shell{display:flex;align-items:flex-start}.shell main{flex:1;min-width:0;margin:0 auto}
+nav{flex-direction:column;flex-wrap:nowrap;width:225px;min-height:100vh;padding:12px;gap:8px;background:#1e1b4b;border:0}
+nav button{display:flex;align-items:center;gap:10px;text-align:start;background:transparent;color:#fff;box-shadow:none;padding:6px}
+nav button.on{background:#ffffff26}nav i{font-style:normal;display:grid;place-items:center;width:38px;height:38px;border-radius:13px;font-size:19px}
+.tile{border-radius:20px;color:#fff;padding:16px}.tile b{display:block;font-size:2.2em}
+@media(max-width:700px){.shell{display:block}nav{flex-direction:row;overflow:auto;width:auto;min-height:0}nav button{flex:none;flex-direction:column;font-size:12px}}
+@media print{.shell{display:block}}
+</style></head><body><div id="app"></div>
+<script>
+const $=s=>document.querySelector(s),V=id=>($('#'+id)?.value||'').trim();
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const day=(d=new Date())=>new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
+const now=()=>new Date().toTimeString().slice(0,5),min=t=>t?+t.slice(0,2)*60+ +t.slice(3):0;
+const UR={Dashboard:'ڈیش بورڈ',Attendance:'حاضری',Register:'نیا اندراج','Student record':'طلبہ ریکارڈ',Teachers:'اساتذہ',Salary:'تنخواہ','Official timing':'سرکاری اوقات',Holidays:'چھٹیاں',Reports:'رپورٹس',Backup:'بیک اپ',Settings:'ترتیبات',Logout:'لاگ آؤٹ',Login:'لاگ اِن',Password:'پاس ورڈ',Name:'نام',Class:'جماعت',Age:'عمر',Gender:'جنس',Address:'پتہ','Joining date':'داخلہ تاریخ','Previous class/school':'سابقہ جماعت / سکول',"Father's name":'والد کا نام',"Mother's name":'والدہ کا نام',Phone:'فون',Date:'تاریخ',In:'آمد',Out:'رخصت',Status:'حالت',Save:'محفوظ کریں',Search:'تلاش',Present:'حاضر',Absent:'غیر حاضر',Late:'دیر',Holiday:'چھٹی',Fees:'فیس',Amount:'رقم',Month:'مہینہ',Edit:'ترمیم',Print:'پرنٹ','Top 5 on time':'وقت کے پابند 5 طلبہ','Lowest 5':'کمزور 5 طلبہ'};
+const DEV_EMAIL='imtiazkh2@gmail.com';let DEV=false,mode='login',note='',abusy=0,ent=0,lastAct=Date.now(),idleT=0,REC=/type=recovery/.test(location.hash);if(REC)mode='recover';
+let S,P=[],user=null,me="",tmr,page='Dashboard',streams=[],timer,hits={},ready=false;
+const T=s=>S?.lang==='ur'?UR[s]||s:s;
+const SB=supabase.createClient('https://cybngajdptvigcsvbtdf.supabase.co','sb_publishable_wu8_OaJiJmX0iv038Hp-_A_wg20F-9U',{auth:{persistSession:false,detectSessionInUrl:true}}),TB='records',PG=1000;
+const chk=r=>{if(r.error)throw Error(r.error.message);return r};
+const kof=(n,v)=>String(n==='kv'||n==='att'?v.k:v.id);
+async function get(n,k){return chk(await SB.from(TB).select('v').eq('store',n).eq('k',String(k)).maybeSingle()).data?.v}
+async function all(n,q){const pg=a=>{let x=SB.from(TB).select('v',{count:'exact'}).eq('store',n);if(q)x=x.gte('d',q.f).lte('d',q.t);return x.order('k').range(a,a+PG-1)};
+ const f=chk(await pg(0));let rows=f.data.map(r=>r.v);const c=f.count||0,ps=[];for(let a=PG;a<c;a+=PG)ps.push(pg(a));for(const r of await Promise.all(ps))rows=rows.concat(chk(r).data.map(x=>x.v));return rows}
+async function put(n,v){if((n==='people'||n==='fees')&&!v.id)v.id=Date.now()*1000+Math.floor(Math.random()*1000);chk(await SB.from(TB).upsert({store:n,k:kof(n,v),d:v.date||null,v},{onConflict:'owner,store,k'}));return n==='kv'||n==='att'?v.k:v.id}
+async function del(n,k){chk(await SB.from(TB).delete().eq('store',n).eq('k',String(k)))}
+const DEF={name:'My School',ph1:'',ph2:'',addr:'',logo:'',fs:15,font:'system-ui',zoom:100,lang:'en',tin:'08:00',tout:'14:00',grace:5,sunday:true,hol:{},tlog:[],lastBk:''};
+const saveS=()=>put('kv',{k:'S',v:S});
+async function init(){S=structuredClone(DEF);render();SB.auth.onAuthStateChange((ev,s)=>{if(ev==='SIGNED_IN'&&s&&!user&&!abusy&&!REC)enter(s.user)})}
+const msg=(t,bad=1,x)=>{const m=$('#amsg');if(!m)return;m.style.color=bad?'var(--r)':'var(--g)';m.textContent=t;if(x)m.insertAdjacentHTML('beforeend',' '+x)};
+const emailOk=e=>/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
+function authView(){const m=mode,rec=m==='recover',two=m==='signup'||rec,t={login:'Login',signup:'Create account',forgot:'Send reset link',recover:'Save new password'}[m];
+ $('#app').innerHTML=`<main style="max-width:420px;margin-top:6vh">${box(`<h2>🏫 ${esc(S.name)}</h2>${rec?'<p>Set your new password.</p>':`<p>${btn('Login',"mode='login';render()",m==='login'?'p':'')} ${btn('Create account',"mode='signup';render()",m==='signup'?'p':'')}</p>`}${rec?'':inp('em','Email','','email')}${m==='signup'?inp('sn','School name (optional)'):''}${m==='forgot'?'':inp('pw',rec?'New password (8+ characters)':'Password (8+ characters)','','password')}${two?inp('pw2','Repeat password','','password'):''}${m==='forgot'?'':'<label style="flex-direction:row;gap:6px"><input type="checkbox" onchange="document.querySelectorAll(\'#pw,#pw2\').forEach(x=>x.type=this.checked?\'text\':\'password\')"> Show password</label>'}<p>${btn(t,'auth()').replace('<button','<button id="go"')}</p><div id="amsg" style="min-height:1.4em"></div>${m==='login'?`<p>${btn('Forgot password?',"mode='forgot';render()",'')}</p>`:''}${m==='forgot'?`<p>${btn('Back to login',"mode='login';render()",'')}</p>`:''}`)}</main>`;if(note){msg(note);note=''}}
+async function resend(){const r=await SB.auth.resend({type:'signup',email:V('em').toLowerCase()});msg(r.error?r.error.message:'Confirmation email sent again.',!!r.error)}
+async function auth(){if(abusy)return;const e=V('em').toLowerCase(),w=$('#pw')?.value||'';abusy=1;try{
+ if(mode==='forgot'){if(!emailOk(e))return msg('Enter your email address');const r=await SB.auth.resetPasswordForEmail(e,{redirectTo:location.origin+location.pathname});return r.error?msg(r.error.message):msg('If this email has an account, a reset link has been sent. Check inbox and spam.',0)}
+ if(mode==='recover'){if(w.length<8||w!==$('#pw2').value)return msg('Passwords must match and be 8+ characters');const r=await SB.auth.updateUser({password:w});if(r.error)return msg(r.error.message);REC=false;mode='login';history.replaceState(null,'',location.pathname);return await enter(r.data.user)}
+ if(!emailOk(e))return msg('Enter a valid email address');if(w.length<8)return msg('Password must be at least 8 characters');
+ if(mode==='signup'){if(w!==$('#pw2').value)return msg('Passwords do not match');pend=V('sn');const r=await SB.auth.signUp({email:e,password:w});if(r.error)return msg(r.error.message);if(!r.data.session)return msg('Account created. Open the confirmation link sent to your email, then log in.',0,btn('Resend','resend()',''));return await enter(r.data.user)}
+ const r=await SB.auth.signInWithPassword({email:e,password:w});if(r.error)return /confirm/i.test(r.error.message)?msg('Email not confirmed yet.',1,btn('Resend','resend()','')):msg(/rate|too many/i.test(r.error.message)?'Too many attempts. Wait a few minutes.':'Wrong email or password');await enter(r.data.user)
+}catch(x){msg(x.message)}finally{abusy=0}}
+let pend='';
+async function enter(u){if(ent)return;ent=1;try{me=u.email;DEV=me.toLowerCase()===DEV_EMAIL;const r=await get('kv','S');S=Object.assign(structuredClone(DEF),r?.v);if(!r&&pend){S.name=pend;await saveS()}P=await all('people');user=DEV?'developer':'admin';page='Dashboard';render();idleOn();if(!tmr)tmr=setInterval(autoBk,600000);if(S.lastBk&&S.lastBk<day())autoBk(true)}finally{ent=0}}
+async function logout(){stop();clearInterval(tmr);tmr=0;await SB.auth.signOut();user=null;DEV=false;P=[];me='';mode='login';S=structuredClone(DEF);render()}
+function idleOn(){if(idleT)return;['mousemove','keydown','touchstart','click'].forEach(e=>addEventListener(e,()=>lastAct=Date.now(),{passive:true}));idleT=setInterval(()=>{if(user&&!streams.length&&Date.now()-lastAct>(S.idle||30)*6e4){note='Logged out because of inactivity.';logout()}},30000)}
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&!user&&$('#go'))$('#go').click()});
+function look(){const r=document.documentElement;r.style.setProperty('--fs',S.fs+'px');r.style.setProperty('--font',S.font);document.body.style.zoom=S.zoom/100;r.dir=S.lang==='ur'?'rtl':'ltr'}
+const inp=(id,l,v='',t='text')=>`<label>${T(l)}<input id="${id}" type="${t}" value="${esc(v)}"></label>`;
+const sel=(id,l,o,v)=>`<label>${T(l)}<select id="${id}">${o.map(x=>`<option ${x==v?'selected':''}>${esc(x)}</option>`).join('')}</select></label>`;
+const btn=(t,f,c='p')=>`<button class="${c}" onclick="${f}">${T(t)}</button>`;
+const table=(h,r)=>`<table><tr>${h.map(x=>`<th>${T(x)}</th>`).join('')}</tr>${r.map(c=>`<tr>${c.map(x=>`<td>${x}</td>`).join('')}</tr>`).join('')}</table>`;
+const box=h=>`<div class="box">${h}</div>`;
+function render(){look();if(!user){authView();return}
+ const tabs=['Dashboard','Attendance','Register','Student record','Teachers','Salary','Official timing','Holidays','Reports','Backup','Settings','WhatsApp',...(DEV?['Developer']:[])];
+ $('#app').innerHTML=`<header>${S.logo?`<img src="${esc(S.logo)}">`:''}<h1>${esc(S.name)}<br><small>${esc([S.addr,S.ph1,S.ph2].filter(Boolean).join(' | '))}</small></h1><span>${esc(me)}${DEV?' (Developer)':''} | ${S.tin} – ${S.tout}</span></header><div class="shell"><nav>${tabs.map((t,i)=>`<button class="${t===page?'on':''}" onclick="go('${t}')"><i style="background:hsl(${i*31} 75% 50%)">${ICON[i]}</i>${T(t)}</button>`).join('')}<button onclick="logout()"><i style="background:#64748b">🚪</i>${T('Logout')}</button></nav><main id="main"></main></div>`;
+ views[page]()}
+function go(p){stop();page=p;render()}
+const show=h=>$('#main').innerHTML=h;
+const isOff=d=>S.hol[d]!==undefined||(S.sunday&&new Date(d+'T12:00').getDay()===0);
+const late=a=>a?.in&&min(a.in)>min(S.tin)+ +S.grace;
+const early=a=>a?.out&&min(a.out)<min(S.tout);
+const status=(d,a)=>isOff(d)?T('Holiday'):!a?T('Absent'):[T(late(a)?'Late':'Present'),early(a)?'(left early)':'',a.manual?'(manual)':''].join(' ');
+const range=(f,t)=>all('att',{f,t});
+async function stats(list,f,t){const A=await range(f,t),days=[...new Set(A.map(a=>a.date))].filter(d=>!isOff(d)),M=new Map(A.map(a=>[a.date+a.pid,a]));
+ return list.map(p=>{const r={p,days:0,pres:0,late:0,early:0,sum:0,n:0};for(const d of days){if(p.joined>d)continue;r.days++;const a=M.get(d+p.id);if(!a)continue;r.pres++;if(late(a))r.late++;if(early(a))r.early++;if(a.in){r.sum+=min(a.in);r.n++}}
+ r.score=r.days?Math.max(0,Math.round(100*(r.pres-r.late/2-r.early/2)/r.days)):0;const m=r.n?Math.round(r.sum/r.n):null;r.avg=m===null?'-':String(m/60|0).padStart(2,'0')+':'+String(m%60).padStart(2,'0');return r})}
+const students=()=>P.filter(p=>p.type==='student'),teachers=()=>P.filter(p=>p.type==='teacher');
+const views={
+async Dashboard(){const d=day(),R=(await stats(students(),d.slice(0,8)+'01',d)).filter(r=>r.days).sort((a,b)=>b.score-a.score||a.avg.localeCompare(b.avg));
+ const A=await range(d,d),ids=new Set(students().map(p=>p.id)),n=A.filter(a=>ids.has(a.pid)).length,pc=ids.size?Math.round(100*n/ids.size):0;
+ const list=(x,c)=>x.map(r=>`<div class="${c}">${esc(r.p.name)} (${esc(r.p.cls)}): <b>${r.score}%</b>, avg in ${r.avg}<div class="m"><i style="width:${r.score}%"></i></div></div>`).join('')||'No data yet';
+ const tot=ids.size,lt=A.filter(a=>ids.has(a.pid)&&late(a)).length,ab=isOff(d)?0:tot-n;
+ show(`<div class="grid" style="margin-bottom:14px">${[['Total students',tot,'#2563eb,#06b6d4'],['Present',n,'#059669,#84cc16'],['Absent',ab,'#dc2626,#f472b6'],['Late',lt,'#d97706,#facc15']].map(x=>`<div class="tile" style="background:linear-gradient(135deg,${x[2]})">${T(x[0])}<b>${x[1]}</b></div>`).join('')}</div><div class="grid">${box(`<div class="dial" style="background:conic-gradient(var(--g) ${pc}%,var(--l) 0)"><b>${pc}%</b></div><p align="center">Today: ${n} / ${ids.size} ${isOff(d)?'('+T('Holiday')+')':''}<br>${T('Late')}: ${A.filter(a=>ids.has(a.pid)&&late(a)).length}</p>`)}${box(`<h3>${T('Top 5 on time')}</h3>${list(R.slice(0,5),'')}`)}${box(`<h3>${T('Lowest 5')}</h3>${list(R.slice(Math.min(5,Math.ceil(R.length/2))).slice(-5).reverse(),'low')}`)}</div>`)},
+Attendance(){show(box(`<div class="grid"><label>Camera 1<select id="c1"></select></label><label>Camera 2<select id="c2"></select></label></div><p>${btn('Start cameras','start()')} ${btn('Stop','stop()','')}</p><div id="msg"></div><div class="grid"><video id="v1" autoplay muted playsinline></video><video id="v2" autoplay muted playsinline></video></div><ul id="feed"></ul>`));cams()},
+Register(){regForm({type:'student'})},
+'Student record'(){listView('student')},
+Teachers(){listView('teacher')},
+async Salary(){show(box(`${inp('mo','Month',day().slice(0,7),'month')} ${btn('Search','salary()')}<div id="out"></div>`));salary()},
+'Official timing'(){show(box(`<div class="grid">${inp('tin','In',S.tin,'time')}${inp('tout','Out',S.tout,'time')}${inp('gr','Late grace (minutes)',S.grace,'number')}${sel('sun','Sunday off',['yes','no'],S.sunday?'yes':'no')}</div><p>${btn('Save','timing()')}</p><p>All records, past and new, are counted with the latest timing.</p>`))},
+Holidays(){show(box(`<div class="grid">${inp('hf','From date',day(),'date')}${inp('ht','To date',day(),'date')}${inp('hr','Reason')}</div><p>${btn('Save','holiday()')}</p>`+table(['Date','Holiday',''],Object.keys(S.hol).sort().reverse().map(d=>[d,esc(S.hol[d]),btn('Remove',`unhol('${d}')`,'')]))))},
+Reports(){show(`<div class="box np"><div class="grid">${sel('rt','Reports',['Daily attendance','Summary','Teacher summary','Timing change log','Holidays','Fees'])}${inp('rf','From date',day().slice(0,8)+'01','date')}${inp('rt2','To date',day(),'date')}${sel('rc','Class',['All',...new Set(students().map(p=>p.cls))])}${sel('sz','Paper',['A4','A5'])}</div><p>${btn('Show','report()')} ${btn('Print / Save PDF',"printIt()",'')}</p></div><div class="box" id="rep"></div>`)},
+Backup(){show(box(`<p>All data is stored in your Supabase account. Last downloaded backup: ${S.lastBk||'never'}. A backup file also downloads automatically once a day after school closes.</p>${btn('Backup now','backup()')}<p><label>Restore from backup (replaces all data)<input type="file" accept=".bak" onchange="restore(this.files[0])"></label></p>`))},
+Settings(){const dev=true;show(box((dev?`<div class="grid">${inp('sn','School name',S.name)}${inp('p1','Phone 1',S.ph1)}${inp('p2','Phone 2',S.ph2)}${inp('ad','Address',S.addr)}${inp('fs','Font size',S.fs,'number')}${sel('fo','Font style',['system-ui','Arial','Georgia','Times New Roman','Verdana','Noto Nastaliq Urdu'],S.font)}${inp('zm','Screen size %',S.zoom,'number')}${sel('lg','Language',['en','ur'],S.lang)}${inp('idl','Auto logout after (minutes)',S.idle||30,'number')}<label>Logo<input id="logo" type="file" accept="image/*"></label></div>`:'<p>School and display settings need the developer login.</p>')+`<div class="grid">${inp('np','New password for my login','','password')}</div><p>${btn('Save','settings()')}</p>`))}
+};
+async function settings(){if(1){Object.assign(S,{name:V('sn'),ph1:V('p1'),ph2:V('p2'),addr:V('ad'),fs:Math.min(24,Math.max(11,+V('fs')||15)),font:V('fo'),zoom:Math.min(150,Math.max(70,+V('zm')||100)),lang:V('lg'),idle:Math.min(240,Math.max(5,+V('idl')||30))});const f=$('#logo').files[0];if(f)S.logo=await shrink(f)}
+ if(V('np')){if(V('np').length<8)return alert('Password too short');const r=await SB.auth.updateUser({password:V('np')});if(r.error)return alert(r.error.message)}await saveS();render()}
+async function timing(){if(min(V('tin'))>=min(V('tout')))return alert('Out time must be after in time');S.tlog.push({at:new Date().toLocaleString(),by:user,old:`${S.tin}–${S.tout}`,neu:`${V('tin')}–${V('tout')}`,gr:V('gr')});Object.assign(S,{tin:V('tin'),tout:V('tout'),grace:+V('gr'),sunday:V('sun')==='yes'});await saveS();render()}
+async function holiday(){let d=V('hf');if(!d||V('ht')<d)return alert('Check dates');while(d<=V('ht')){S.hol[d]=V('hr')||'Holiday';const x=new Date(d+'T12:00');x.setDate(x.getDate()+1);d=day(x)}await saveS();views.Holidays()}
+async function unhol(d){delete S.hol[d];await saveS();views.Holidays()}
+let shots=[];
+async function models(){if(ready)return;if(!window.faceapi)throw alert('Face library not loaded. Connect to the internet and reload.');const u='https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.14/model/';await Promise.all(['ssdMobilenetv1','faceLandmark68Net','faceRecognitionNet'].map(n=>faceapi.nets[n].loadFromUri(u)));ready=true}
+function shrink(src){return new Promise(y=>{const i=new Image();i.onload=()=>{const k=Math.min(1,480/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=i.width*k;c.height=i.height*k;c.getContext('2d').drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(i.src);y(c.toDataURL('image/jpeg',.85))};i.src=URL.createObjectURL(src)})}
+async function regForm(p){const s=p.type==='student';shots=p.id?(await get('pics',p.id))?.a||[]:[];
+ show(box(`<h3>${p.id?T('Edit'):T('Register')} (${p.type})</h3><div class="grid">${inp('name','Name',p.name)}${s?inp('cls','Class',p.cls)+inp('roll','Roll number',p.roll):inp('cls','Subject / post',p.cls)+inp('salary','Monthly salary',p.salary,'number')}${inp('age','Age',p.age,'number')}${sel('gender','Gender',['Male','Female','Other'],p.gender)}${inp('address','Address',p.address)}${inp('joined','Joining date',p.joined||day(),'date')}${s?inp('prev','Previous class/school',p.prev)+inp('father',"Father's name",p.father)+inp('mother',"Mother's name",p.mother)+inp('fee','Monthly fee',p.fee,'number'):''}${inp('phone','Phone',p.phone)}${inp('phone2','Emergency phone',p.phone2)}${inp('cnic','B-Form / CNIC',p.cnic)}${inp('blood','Blood group',p.blood)}</div><p><label>1–3 clear face photos<input type="file" accept="image/*" multiple onchange="addFiles(this.files)"></label> ${btn('Open camera','regCam()','')} ${btn('Take photo','snap()','')}</p><video id="rv" autoplay muted playsinline style="max-width:320px"></video><div id="th"></div><p>${btn('Save',`savePerson(${p.id||0},'${p.type}')`)}</p>`));thumbs()}
+function thumbs(){$('#th').innerHTML=shots.map((x,i)=>`<img class="thumb" src="${esc(x)}" title="Click to remove" onclick="shots.splice(${i},1);thumbs()">`).join('')}
+async function addFiles(f){for(const x of [...f].slice(0,3-shots.length))shots.push(await shrink(x));thumbs()}
+async function open1(id,v){const s=await navigator.mediaDevices.getUserMedia({video:id?{deviceId:{exact:id},width:1280}:{width:1280}});streams.push(s);v.srcObject=s}
+function regCam(){stop();open1('',$('#rv')).catch(e=>alert(e.message))}
+function snap(){const v=$('#rv');if(!v.videoWidth||shots.length>2)return;const c=document.createElement('canvas');c.width=480;c.height=480*v.videoHeight/v.videoWidth;c.getContext('2d').drawImage(v,0,0,c.width,c.height);shots.push(c.toDataURL('image/jpeg',.85));thumbs()}
+function match(d){let a={dist:9},b=9;for(const p of P){let m=9;for(const x of p.desc||[])m=Math.min(m,faceapi.euclideanDistance(d,x));if(m<a.dist){b=a.dist;a={p,dist:m}}else b=Math.min(b,m)}return a.dist<.48&&b-a.dist>.04?a.p:null}
+let saving=false;
+async function savePerson(id,type){if(saving)return;saving=true;const b=event?.target;if(b){b.disabled=true;b.textContent='Please wait…'}try{await doSave(id,type)}catch(e){alert('Not saved: '+(e?.message||'check internet'))}finally{saving=false;if(b){b.disabled=false;b.textContent=T('Save')}}}
+async function doSave(id,type){if(!V('name')||!V('cls'))return alert('Name and class/post are required');const old=P.find(p=>p.id===id)||{},p={...old,type};document.querySelectorAll('#main input[id],#main select[id]').forEach(e=>p[e.id]=e.value.trim());
+ if(shots.length){await models();p.desc=[];for(const src of shots){const i=await faceapi.fetchImage(src),f=await faceapi.detectAllFaces(i).withFaceLandmarks().withFaceDescriptors();if(f.length!==1)return alert('Each photo must show exactly one clear face');const m=match(f[0].descriptor);if(m&&m.id!==id&&!confirm('This face looks like '+m.name+'. Save anyway?'))return;p.desc.push([...f[0].descriptor])}}else p.desc=[];
+ p.id=await put('people',p);await put('pics',{id:p.id,a:shots});{const i=P.findIndex(x=>x.id===p.id);i<0?P.push(p):P[i]=p}alert('Saved');if(!$('#th'))return;stop();id?go(type==='student'?'Student record':'Teachers'):render()}
+function listView(type){show(box(`<input id="q" placeholder="${T('Search')}: name, class, roll, phone" oninput="clearTimeout(window.ft);window.ft=setTimeout(()=>find('${type}'),350)"> ${type==='teacher'?btn('Register',"regForm({type:'teacher'})"):''}<div id="res"></div>`));find(type)}
+async function find(type){const q=V('q').toLowerCase(),A=await range(day(),day()),L=P.filter(p=>p.type===type&&[p.name,p.cls,p.roll,p.phone].join(' ').toLowerCase().includes(q));
+ $('#res').innerHTML=table(['Name','Class','Status',''],L.slice(0,100).map(p=>[esc(p.name),esc(p.cls),status(day(),A.find(a=>a.pid===p.id)),btn('Open',`detail(${p.id})`)+(type==='teacher'?btn('Present',`mark(${p.id},true).then(()=>find('teacher'))`,''):'')]))+`<small>${L.length} found, first 100 shown</small>`}
+async function detail(id){const p=P.find(x=>x.id===id),pics=(await get('pics',id))?.a||[],F=(await all('fees')).filter(f=>f.pid===id),m=day().slice(0,7),A=(await range(m+'-01',day())).filter(a=>a.pid===id),rows=[];
+ for(let i=+day().slice(8);i>0;i--){const d=m+'-'+String(i).padStart(2,'0'),a=A.find(x=>x.date===d);if(d>=p.joined)rows.push([d,a?.in||'-',a?.out||'-',status(d,a)])}
+ show(`<div class="np">${btn('Edit',`regForm(P.find(x=>x.id===${id}))`)} ${btn('Delete',`delPerson(${id})`,'')} ${btn('Print','printIt()','')}</div>`+box(`<h2>${esc(p.name)}: ${esc(p.cls)}</h2>${pics.map(x=>`<img class="thumb" src="${esc(x)}">`).join('')}<p>${[['Age',p.age],['Gender',p.gender],["Father's name",p.father],["Mother's name",p.mother],['Phone',p.phone],['Address',p.address],['Joining date',p.joined],['B-Form / CNIC',p.cnic],['Blood group',p.blood]].filter(x=>x[1]).map(x=>`${T(x[0])}: ${esc(x[1])}`).join('<br>')}</p>`+table(['Date','In','Out','Status'],rows))+(p.type==='student'?box(`<h3>${T('Fees')}</h3><div class="grid np">${inp('fm','Month',m,'month')}${inp('fa','Amount',p.fee,'number')}</div><p class="np">${btn('Save',`fee(${id})`)}</p>`+table(['Month','Amount','Date'],F.map(f=>[esc(f.month),esc(f.amount),f.date]))):''))}
+async function fee(id){if(!(+V('fa')>0))return alert('Enter amount');await put('fees',{pid:id,month:V('fm'),amount:+V('fa'),date:day(),type:'fee'});detail(id)}
+async function delPerson(id){if(!confirm('Delete this person permanently?'))return;await del('people',id);await del('pics',id);P=P.filter(x=>x.id!==id);go('Dashboard')}
+async function salary(){const m=V('mo'),R=await stats(teachers(),m+'-01',m+'-31'),F=await all('fees');
+ $('#out').innerHTML=table(['Name','Present','Absent','Late','Salary','Deduction','Amount',''],R.map(r=>{const b=+r.p.salary||0,ded=Math.min(b,Math.round(b/30*(r.days-r.pres+Math.floor(r.late/3)))),paid=F.some(f=>f.type==='salary'&&f.pid===r.p.id&&f.month===m);return[esc(r.p.name),r.pres,r.days-r.pres,r.late,b,ded,b-ded,paid?'Paid':btn('Mark paid',`pay(${r.p.id},'${m}',${b-ded})`)]}))+'<p>Rule: one day = salary ÷ 30, cut for each absence and for every 3 late arrivals.</p>'+btn('Print','printIt()','np')}
+async function pay(pid,month,amount){await put('fees',{pid,month,amount,date:day(),type:'salary'});salary()}
+async function report(){const k=V('rt'),f=V('rf'),t=V('rt2'),c=V('rc'),L=(k==='Teacher summary'?teachers():students().filter(p=>c==='All'||p.cls===c));let h,r;
+ if(k==='Daily attendance'){const A=await range(t,t);h=['Name','Class','In','Out','Status'];r=L.map(p=>{const a=A.find(x=>x.pid===p.id);return[esc(p.name),esc(p.cls),a?.in||'-',a?.out||'-',status(t,a)]})}
+ else if(k.endsWith('ummary')){h=['Name','Class','Present','Absent','Late','Left early','Average in','Score %'];r=(await stats(L,f,t)).map(x=>[esc(x.p.name),esc(x.p.cls),x.pres,x.days-x.pres,x.late,x.early,x.avg,x.score])}
+ else if(k==='Timing change log'){h=['Date','By','Old','New','Grace'];r=S.tlog.map(x=>[x.at,x.by,x.old,x.neu,esc(x.gr)])}
+ else if(k==='Holidays'){h=['Date','Holiday'];r=Object.keys(S.hol).sort().filter(d=>d>=f&&d<=t).map(d=>[d,esc(S.hol[d])])}
+ else{h=['Name','Month','Amount','Date'];r=(await all('fees')).filter(x=>x.type==='fee'&&x.date>=f&&x.date<=t).map(x=>[esc(P.find(p=>p.id===x.pid)?.name),esc(x.month),x.amount,x.date])}
+ $('#rep').innerHTML=`<h2>${esc(S.name)}</h2><p>${k}: ${f} to ${t}</p>`+table(h,r)}
+function printIt(){$('#ps')?.remove();document.head.insertAdjacentHTML('beforeend',`<style id="ps">@page{size:${V('sz')||'A4'};margin:10mm}</style>`);window.print()}
+async function cams(){try{(await navigator.mediaDevices.getUserMedia({video:true})).getTracks().forEach(t=>t.stop());const d=(await navigator.mediaDevices.enumerateDevices()).filter(x=>x.kind==='videoinput');['c1','c2'].forEach((id,i)=>$('#'+id).innerHTML=(i?'<option value="">Off</option>':'')+d.map((x,j)=>`<option value="${esc(x.deviceId)}" ${i===j?'selected':''}>${esc(x.label||'Camera '+(j+1))}</option>`).join(''))}catch(e){$('#msg').textContent='Camera not available: '+e.message}}
+function stop(){clearTimeout(timer);timer=null;streams.forEach(s=>s.getTracks().forEach(t=>t.stop()));streams=[]}
+async function start(){stop();$('#msg').textContent='Loading face models…';try{await models();await open1(V('c1'),$('#v1'));if(V('c2'))await open1(V('c2'),$('#v2'));$('#msg').textContent='Scanning';loop()}catch(e){$('#msg').textContent='Could not start: '+(e?.message||'check internet and camera')}}
+async function loop(){const run=streams[0];try{for(const v of [$('#v1'),$('#v2')]){if(!v?.videoWidth)continue;const F=await faceapi.detectAllFaces(v,new faceapi.SsdMobilenetv1Options({minConfidence:.6})).withFaceLandmarks().withFaceDescriptors();for(const f of F){const p=match(f.descriptor);if(!p)continue;const h=hits[p.id]||{n:0,t:0};h.n=Date.now()-h.t<15000?h.n+1:1;h.t=Date.now();hits[p.id]=h;if(h.n>=3&&Date.now()-(h.m||0)>60000){h.m=Date.now();await mark(p.id)}}}}catch(e){if($('#msg'))$('#msg').textContent='Scan error: '+e.message}
+ if(run&&streams[0]===run)timer=setTimeout(loop,200)}
+async function mark(pid,manual){const d=day(),t=now(),k=d+'|'+pid;if(isOff(d)){if($('#msg'))$('#msg').textContent='Today is a holiday';if(manual)alert('Today is a holiday');return}
+ let a=await get('att',k);const pm=min(t)>(min(S.tin)+min(S.tout))/2;
+ if(!a)a={k,date:d,pid,in:pm?'':t,out:pm?t:'',manual};else if(pm&&min(t)-min(a.out)>1)a.out=t;else return;
+ await put('att',a);const p=P.find(x=>x.id===pid);await notify(p,pm?'out':'in',d,t);$('#feed')?.insertAdjacentHTML('afterbegin',`<li>${t} ${esc(p.name)} (${esc(p.cls)}): ${T(pm?'Out':'In')}</li>`)}
+async function backup(){const parts=['SCHOOLBACKUP1\n'];for(const s of ['people','att','fees','pics','kv']){const rows=await all(s);parts.push(new Blob(rows.map(v=>JSON.stringify({s,v},(k,x)=>k==='watok'?'':x)+'\n')))}
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(parts));a.download=`school-${day()}-${now().replace(':','')}.bak`;a.click();S.lastBk=day();await saveS()}
+function autoBk(force){if(user&&(force===true||(S.lastBk!==day()&&now()>S.tout)))backup()}
+async function restore(file){if(!file||!confirm('Replace ALL current data with this backup?'))return;try{const text=await new Response(file).blob(),rd=text.stream().pipeThrough(new TextDecoderStream()).getReader(),rows=[];let buf='',head=false;
+ for(;;){const{value,done}=await rd.read();buf+=value||'';const L=buf.split('\n');buf=L.pop();for(const l of L){if(!head){if(l!=='SCHOOLBACKUP1')throw Error('Not a backup file');head=true}else rows.push(JSON.parse(l))}if(done)break}
+ if(!head||buf)throw Error('Backup file is incomplete');chk(await SB.from(TB).delete().neq('store',''));for(let i=0;i<rows.length;i+=500)chk(await SB.from(TB).upsert(rows.slice(i,i+500).map(r=>({store:r.s,k:kof(r.s,r.v),d:r.v.date||null,v:r.v})),{onConflict:'owner,store,k'}));S=Object.assign(structuredClone(DEF),(await get('kv','S'))?.v);P=await all('people');go('Dashboard')}catch(e){alert(e.message)}}
+const ICON=['📊','📷','📝','🎓','👩‍🏫','💰','⏰','🌴','🖨️','💾','⚙️','💬','🛠️'];
+const waNum=n=>{let x=String(n||'').replace(/\D/g,'');if(x.startsWith('00'))x=x.slice(2);else if(x.startsWith('0'))x='92'+x.slice(1);return x};
+async function notify(p,type,date,time){if(!S.waOn||p.type!=='student')return;const to=waNum(p.phone),k=`wa|${date}|${p.id}|${type}`;if(!to||await get('kv',k))return;
+ const word=type==='in'?'aamad':'rukhsati',text=`Assalam o Alaikum. Ittela hai ke aap ke bachay ${p.name} (class ${p.cls}) `+(type==='in'?`ki school mein hazri ${date} ko ${time} par lag gayi hai.`:`school se ${date} ko ${time} par out (rukhsat) hua hai.`)+` Shukriya, ${S.name}.`;
+ await put('kv',{k,to,date,text,name:p.name,vars:[p.name,p.cls,word,date,time,S.name],sent:false,err:''});flush()}
+const queue=async()=>(await all('kv',{f:day(),t:day()})).filter(m=>m.k.startsWith('wa|'));
+let busy=false;
+async function flush(){if(busy||!S?.waOn||S.waMode!=='auto')return;busy=true;try{for(const m of await queue()){if(m.sent)continue;try{
+ const r=await fetch(`https://graph.facebook.com/${S.waVer||'v25.0'}/${S.waId}/messages`,{method:'POST',headers:{Authorization:'Bearer '+S.watok,'Content-Type':'application/json'},body:JSON.stringify({messaging_product:'whatsapp',to:m.to,type:'template',template:{name:S.waTpl,language:{code:S.waLang||'en'},components:[{type:'body',parameters:m.vars.map(text=>({type:'text',text:String(text)}))}]}})});
+ const j=await r.json();m.sent=r.ok;m.err=r.ok?'':j.error?.message||'Error'}catch(e){m.err='Internet / connection error'}await put('kv',m)}}finally{busy=false}}
+setInterval(flush,60000);
+async function sendManual(k){const m=await get('kv',k);window.open(`https://wa.me/${m.to}?text=${encodeURIComponent(m.text)}`,'_blank');m.sent=true;await put('kv',m);views.WhatsApp()}
+views.WhatsApp=async()=>{const q=await queue();show(box(`<h3>WhatsApp: ${S.waOn?'ON ('+S.waMode+')':'OFF'}</h3><p>${btn('Refresh',"views.WhatsApp()")} ${S.waMode==='auto'?btn('Retry now','flush().then(views.WhatsApp)'):''}</p>`+table(['Name','Phone','Message','Status'],q.map(m=>[esc(m.name),m.to,esc(m.text),m.sent?'Sent':esc(m.err||'Pending')+(S.waMode==='manual'?' '+btn('Send',`sendManual('${m.k}')`):'')]))))};
+views.Developer=async()=>{show(box('Loading…'));const r=await SB.rpc('dev_users');if(r.error)return show(box(`<p>${esc(r.error.message)}</p><p>Run supabase-setup.sql again in Supabase.</p>`));
+ show(box(`<h3>Developer: accounts (${r.data.length})</h3><p>Only counts are shown. No student data or photos of other accounts can be seen here, and no activity log is kept.</p>`+table(['Email','Created','Last login','Students','Teachers',''],r.data.map(u=>[esc(u.email),(u.created_at||'').slice(0,10),(u.last_sign_in_at||'-').slice(0,10),u.students,u.teachers,u.email===me?'You':btn('Delete',`devDel('${esc(u.id)}')`,'')]))))};
+async function devDel(id){if(!confirm('Delete this account and ALL its data permanently?'))return;const r=await SB.rpc('dev_delete_user',{uid:id});if(r.error)return alert(r.error.message);views.Developer()}
+const baseSettings=views.Settings;
+views.Settings=()=>{baseSettings();$('#main').insertAdjacentHTML('beforeend',box(`<h3>WhatsApp messages to parents</h3><div class="grid">${sel('won','On / Off',['off','on'],S.waOn?'on':'off')}${sel('wmode','Sending method',['manual','auto'],S.waMode||'manual')}${inp('wid','Phone number ID (auto)',S.waId)}${inp('wtok','Access token (auto)',S.watok,'password')}${inp('wtpl','Approved template name (auto)',S.waTpl)}${inp('wlang','Template language code',S.waLang||'en')}${inp('wver','API version',S.waVer||'v25.0')}</div><p>${btn('Save','saveWa()')}</p>`))};
+async function saveWa(){Object.assign(S,{waOn:V('won')==='on',waMode:V('wmode'),waId:V('wid'),watok:V('wtok'),waTpl:V('wtpl'),waLang:V('wlang'),waVer:V('wver')});await saveS();alert('Saved');flush()}
+if(window.Capacitor?.isNativePlatform?.()){autoBk=()=>{};backup=restore=printIt=()=>alert('This works in the web version (Chrome). In the app, your data is already saved safely in Supabase.')}
+init().catch(e=>document.body.textContent='Cannot open database: '+e.message);
+</script></body></html>
